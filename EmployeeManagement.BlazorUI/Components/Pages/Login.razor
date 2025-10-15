@@ -1,0 +1,136 @@
+@page "/login"
+@rendermode InteractiveServer
+@using EmployeeManagement.BlazorUI.Models
+@using EmployeeManagement.BlazorUI.Services
+@inject AuthService AuthService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Login - Employee Management</PageTitle>
+
+<div class="container">
+    <div class="row justify-content-center mt-5">
+        <div class="col-md-6 col-lg-4">
+            <div class="card shadow">
+                <div class="card-body">
+                    <h3 class="card-title text-center mb-4">Employee Management System</h3>
+                    <h5 class="text-center mb-4">Login</h5>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @errorMessage
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input id="username" 
+                               class="form-control" 
+                               @bind-value="username" 
+                               @bind-value:event="oninput"
+                               placeholder="Enter username" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input id="password" 
+                               type="password" 
+                               class="form-control" 
+                               @bind-value="password" 
+                               @bind-value:event="oninput"
+                               placeholder="Enter password" />
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="button" class="btn btn-primary" @onclick="HandleLogin" disabled="@isLoading">
+                            @if (isLoading)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Logging in...</span>
+                            }
+                            else
+                            {
+                                <span>Login</span>
+                            }
+                        </button>
+                    </div>
+
+                    <div class="mt-3 text-center">
+                        <small class="text-muted">
+                            Default credentials: admin / password123
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string username = string.Empty;
+    private string password = string.Empty;
+    private string errorMessage = string.Empty;
+    private bool isLoading = false;
+    private bool hasCheckedAuth = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !hasCheckedAuth)
+        {
+            hasCheckedAuth = true;
+            // Check if already authenticated
+            var isAuthenticated = await AuthService.InitializeAsync();
+            if (isAuthenticated)
+            {
+                NavigationManager.NavigateTo("/employees");
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            Console.WriteLine($"Login attempt - Username: '{username}', Password length: {password?.Length ?? 0}");
+            
+            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+            {
+                errorMessage = "Please enter both username and password";
+                isLoading = false;
+                return;
+            }
+
+            var loginRequest = new LoginRequest
+            {
+                Username = username,
+                Password = password
+            };
+
+            var success = await AuthService.LoginAsync(loginRequest);
+
+            if (success)
+            {
+                Console.WriteLine("Login successful, navigating to employees page");
+                NavigationManager.NavigateTo("/employees", forceLoad: true);
+            }
+            else
+            {
+                errorMessage = "Invalid username or password";
+                Console.WriteLine("Login failed - invalid credentials");
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred during login. Please try again.";
+            Console.WriteLine($"Login error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

@@ -1,0 +1,70 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>Home - Employee Management</PageTitle>
+
+<div class="container mt-5">
+    <div class="text-center">
+        <h1 class="display-4 mb-4">Welcome to Employee Management System</h1>
+        <p class="lead mb-4">A modern full-stack web application built with .NET 8 and Blazor</p>
+        
+        <div class="row mt-5">
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="bi bi-shield-lock text-primary"></i> Secure Authentication
+                        </h5>
+                        <p class="card-text">JWT-based authentication ensures secure access to employee data.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="bi bi-people text-success"></i> Employee Management
+                        </h5>
+                        <p class="card-text">Complete CRUD operations for managing employees, departments, and salaries.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="bi bi-gear text-info"></i> Clean Architecture
+                        </h5>
+                        <p class="card-text">Built using clean architecture principles with Repository and Unit of Work patterns.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-5">
+            <a href="/login" class="btn btn-primary btn-lg me-3">
+                <i class="bi bi-box-arrow-in-right"></i> Login
+            </a>
+            <a href="/employees" class="btn btn-outline-primary btn-lg">
+                <i class="bi bi-people"></i> View Employees
+            </a>
+        </div>
+
+        <div class="mt-5 text-muted">
+            <h5>Technologies Used</h5>
+            <ul class="list-inline">
+                <li class="list-inline-item">ASP.NET Core 8</li>
+                <li class="list-inline-item">•</li>
+                <li class="list-inline-item">Blazor Server</li>
+                <li class="list-inline-item">•</li>
+                <li class="list-inline-item">Entity Framework Core</li>
+                <li class="list-inline-item">•</li>
+                <li class="list-inline-item">SQL Server</li>
+                <li class="list-inline-item">•</li>
+                <li class="list-inline-item">JWT Authentication</li>
+            </ul>
+        </div>
+    </div>
+</div>

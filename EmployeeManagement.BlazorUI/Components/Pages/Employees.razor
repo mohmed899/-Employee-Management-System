@@ -1,0 +1,353 @@
+@page "/employees"
+@rendermode InteractiveServer
+@using EmployeeManagement.BlazorUI.Models
+@using EmployeeManagement.BlazorUI.Services
+@inject EmployeeService EmployeeService
+@inject AuthService AuthService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Employees - Employee Management</PageTitle>
+
+<div class="container-fluid mt-4">
+    @if (!isAuthenticated)
+    {
+        <div class="alert alert-warning" role="alert">
+            You must be logged in to view this page. Redirecting...
+        </div>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Employee Management</h2>
+            <div>
+                <span class="me-3">Welcome, @AuthService.CurrentUsername!</span>
+                <button class="btn btn-success me-2" @onclick="ShowAddEmployeeModal">
+                    <i class="bi bi-plus-circle"></i> Add Employee
+                </button>
+                <button class="btn btn-outline-danger" @onclick="HandleLogout">Logout</button>
+            </div>
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading employees...</p>
+            </div>
+        }
+        else if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+        else
+        {
+            <div class="card shadow">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Department</th>
+                                    <th>Manager</th>
+                                    <th>Salary</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (employees.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4">
+                                            <em>No employees found</em>
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var employee in employees)
+                                    {
+                                        <tr>
+                                            <td>@employee.Id</td>
+                                            <td>@employee.Name</td>
+                                            <td>@employee.DepartmentName</td>
+                                            <td>@(employee.ManagerName ?? "N/A")</td>
+                                            <td>@($"{employee.SalaryAmount:C}")</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-primary me-1" @onclick="() => ShowEditEmployeeModal(employee)">
+                                                    <i class="bi bi-pencil"></i> Edit
+                                                </button>
+                                                <button class="btn btn-sm btn-danger" @onclick="() => ShowDeleteConfirmation(employee)">
+                                                    <i class="bi bi-trash"></i> Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (showEmployeeModal)
+        {
+            <div class="modal show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">@(isEditMode ? "Edit Employee" : "Add Employee")</h5>
+                            <button type="button" class="btn-close" @onclick="CloseEmployeeModal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <EditForm Model="@currentEmployee" OnValidSubmit="HandleSaveEmployee" FormName="EmployeeForm">
+                                <ObjectGraphDataAnnotationsValidator />
+
+                                <div class="mb-3">
+                                    <label class="form-label">Name</label>
+                                    <InputText class="form-control" @bind-Value="currentEmployee.Name" />
+                                    <ValidationMessage For="@(() => currentEmployee.Name)" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Department</label>
+                                    <InputSelect class="form-select" @bind-Value="currentEmployee.DepartmentId">
+                                        <option value="0">Select Department...</option>
+                                        @foreach (var dept in departments)
+                                        {
+                                            <option value="@dept.Id">@dept.Name</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => currentEmployee.DepartmentId)" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Manager (Optional)</label>
+                                    <InputSelect class="form-select" @bind-Value="currentEmployee.ManagerId">
+                                        <option value="">No Manager</option>
+                                        @foreach (var emp in employees.Where(e => e.Id != currentEmployee.Id))
+                                        {
+                                            <option value="@emp.Id">@emp.Name</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Salary</label>
+                                    <InputNumber class="form-control" @bind-Value="currentEmployee.SalaryAmount" />
+                                    <ValidationMessage For="@(() => currentEmployee.SalaryAmount)" />
+                                </div>
+
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" @onclick="CloseEmployeeModal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                        @if (isSaving)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        Save
+                                    </button>
+                                </div>
+                            </EditForm>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (showDeleteModal)
+        {
+            <div class="modal show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title">Confirm Delete</h5>
+                            <button type="button" class="btn-close btn-close-white" @onclick="CloseDeleteModal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>Are you sure you want to delete employee <strong>@employeeToDelete?.Name</strong>?</p>
+                            <p class="text-muted">This action cannot be undone.</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal">Cancel</button>
+                            <button type="button" class="btn btn-danger" @onclick="HandleDeleteEmployee" disabled="@isDeleting">
+                                @if (isDeleting)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<EmployeeDto> employees = new();
+    private List<DepartmentDto> departments = new();
+    private EmployeeDto currentEmployee = new();
+    private EmployeeDto? employeeToDelete;
+
+    private bool isAuthenticated = false;
+    private bool isLoading = true;
+    private bool isSaving = false;
+    private bool isDeleting = false;
+    private bool showEmployeeModal = false;
+    private bool showDeleteModal = false;
+    private bool isEditMode = false;
+    private string errorMessage = string.Empty;
+    private bool hasInitialized = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !hasInitialized)
+        {
+            hasInitialized = true;
+            isAuthenticated = await AuthService.InitializeAsync();
+
+            if (!isAuthenticated)
+            {
+                NavigationManager.NavigateTo("/login");
+                return;
+            }
+
+            await LoadDataAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadDataAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            employees = await EmployeeService.GetAllEmployeesAsync();
+            departments = await EmployeeService.GetAllDepartmentsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load employees. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowAddEmployeeModal()
+    {
+        currentEmployee = new EmployeeDto();
+        isEditMode = false;
+        showEmployeeModal = true;
+    }
+
+    private void ShowEditEmployeeModal(EmployeeDto employee)
+    {
+        currentEmployee = new EmployeeDto
+        {
+            Id = employee.Id,
+            Name = employee.Name,
+            DepartmentId = employee.DepartmentId,
+            ManagerId = employee.ManagerId,
+            SalaryAmount = employee.SalaryAmount
+        };
+        isEditMode = true;
+        showEmployeeModal = true;
+    }
+
+    private void CloseEmployeeModal()
+    {
+        showEmployeeModal = false;
+        currentEmployee = new();
+    }
+
+    private async Task HandleSaveEmployee()
+    {
+        isSaving = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            if (isEditMode)
+            {
+                await EmployeeService.UpdateEmployeeAsync(currentEmployee.Id, currentEmployee);
+            }
+            else
+            {
+                await EmployeeService.CreateEmployeeAsync(currentEmployee);
+            }
+
+            await LoadDataAsync();
+            CloseEmployeeModal();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to {(isEditMode ? "update" : "create")} employee. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void ShowDeleteConfirmation(EmployeeDto employee)
+    {
+        employeeToDelete = employee;
+        showDeleteModal = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        showDeleteModal = false;
+        employeeToDelete = null;
+    }
+
+    private async Task HandleDeleteEmployee()
+    {
+        if (employeeToDelete == null) return;
+
+        isDeleting = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            var success = await EmployeeService.DeleteEmployeeAsync(employeeToDelete.Id);
+
+            if (success)
+            {
+                await LoadDataAsync();
+                CloseDeleteModal();
+            }
+            else
+            {
+                errorMessage = "Failed to delete employee. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred while deleting the employee.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        NavigationManager.NavigateTo("/login");
+    }
+}
+
